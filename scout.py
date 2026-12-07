@@ -129,12 +129,13 @@ def enrich_solana(signals, max_n=8):
         for s in targets:
             try:
                 c = get("/coins/{}".format(s["id"]), "localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&status_updates=false")
+                calls += 1
                 mints[s["id"]] = ((c or {}).get("platforms") or {}).get("solana")
             except Exception:
                 mints[s["id"]] = None
     except Exception:
         return 0
-    calls = 1
+    calls = 0
     for s in targets:
         mint = mints.get(s["id"])
         if not mint:
