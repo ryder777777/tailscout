@@ -36,7 +36,7 @@ pip install -r requirements.txt
 python3 scout.py --once --top 20     # single scan
 python3 scout.py --loop --every 900  # autonomous loop (15-min cycles)
 ```
-Alerts land in `alerts/scan-<timestamp>.jsonl`.
+Alerts land in `alerts/scan-<timestamp>.jsonl` — a real sample alert lives at `examples/sample-alert.jsonl`.
 
 ## How CoinGecko API is used
 All market data (prices, 24h change, volume, market cap, rank, symbol mapping) comes from CoinGecko: the `coins/markets` endpoint paginated across the long-tail band. With `CG_API_KEY` set (Analyst tier) it runs on the Pro API with higher limits; without a key it falls back to the public API, rate-limited.
