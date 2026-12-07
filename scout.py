@@ -17,8 +17,8 @@ Risk score (0-100, explainable): weighted |chg|, vol/mcap, rank-depth, signal co
 import argparse, json, os, time, urllib.request, urllib.error
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent        # src/
-ROOT = HERE.parent                            # tailscout/
+HERE = Path(__file__).resolve().parent        # src/ (workspace) or repo root (cloned repo)
+ROOT = HERE.parent if HERE.name == 'src' else HERE  # project dir in both layouts
 BASE = "https://pro-api.coingecko.com/api/v3"
 PUBLIC = "https://api.coingecko.com/api/v3"
 

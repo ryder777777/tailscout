@@ -1,1 +1,2 @@
-requests>=2.31
+# TailScout uses only the Python standard library (urllib, json, time, argparse, pathlib).
+# Kept for convention — nothing needs installing.
