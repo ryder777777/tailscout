@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TailScout v1 - long-tail token risk-scout agent.
+"""TailScout v2 - long-tail token risk-scout agent with Solana onchain enrichment.
 Superteam x CoinGecko "Long Tail" Hackathon — AI Agents track.
 
 Data: CoinGecko PRO API (Analyst tier, key via .env CG_API_KEY — never commit).
@@ -116,6 +116,59 @@ def scan(pages=(2, 3, 4, 5, 6, 7), per_page=100):
     out["signals"].sort(key=lambda x: -x["risk"])
     return out
 
+def enrich_solana(signals, max_n=8):
+    """v2: resolve flagged coins to Solana mints and enrich with onchain data
+    (CoinGecko onchain endpoints, network 'solana'): token reserve (liquidity),
+    top-pool liquidity and pool age. Adds solana_* fields + extra signals.
+    Skips collision:* synthetic ids and coins without a solana mapping."""
+    targets = [s for s in signals if not s["id"].startswith("collision:")][:max_n]
+    if not targets:
+        return 0
+    try:
+        mints = {}
+        for s in targets:
+            try:
+                c = get("/coins/{}".format(s["id"]), "localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&status_updates=false")
+                mints[s["id"]] = ((c or {}).get("platforms") or {}).get("solana")
+            except Exception:
+                mints[s["id"]] = None
+    except Exception:
+        return 0
+    calls = 1
+    for s in targets:
+        mint = mints.get(s["id"])
+        if not mint:
+            continue
+        s["solana_mint"] = mint
+        try:
+            t = (get("/onchain/networks/solana/tokens/{}".format(mint)) or {}).get("data", {}).get("attributes", {})
+            calls += 1
+            reserve = t.get("total_reserve_in_usd")
+            s["onchain_liquidity_usd"] = float(reserve) if reserve else 0.0
+            s["onchain_fdv_usd"] = float(t.get("fdv_usd")) if t.get("fdv_usd") else None
+            pools = get("/onchain/networks/solana/tokens/{}/pools".format(mint), "?page=1") or {}
+            calls += 1
+            pl = (pools.get("data") or [{}])[0].get("attributes", {})
+            created = pl.get("pool_created_at")
+            if created:
+                age_days = max(0.0, (time.time() - time.mktime(time.strptime(created[:19], "%Y-%m-%dT%H:%M:%S"))) / 86400.0)
+                s["top_pool_age_days"] = round(age_days, 1)
+            s["top_pool_liquidity_usd"] = float(pl.get("reserve_in_usd")) if pl.get("reserve_in_usd") else None
+            extra = []
+            liq = s.get("onchain_liquidity_usd") or 0.0
+            if liq and liq < 15000:
+                extra.append("THIN-SOLANA-LIQ")
+            if s.get("top_pool_age_days") is not None and s["top_pool_age_days"] < 3 and (s.get("top_pool_liquidity_usd") or 0) > 100000:
+                extra.append("FRESH-POOL-BIG-LIQ")
+            if extra:
+                s["signals"] = s["signals"] + extra
+                s["risk"] = risk_score(s["chg24h"], s["vol_mcap"], s["rank"], len(s["signals"]))
+                s["why"] = "; ".join(s["signals"]) + " | 24h {:+.1f}%, rank {}, sol-liq ${:,.0f}, pool-age {}d".format(
+                    s["chg24h"], s["rank"], liq, s.get("top_pool_age_days", "?"))
+        except Exception:
+            continue
+    return calls
+
 def save_alerts(r):
     adir = ROOT / "alerts"
     adir.mkdir(exist_ok=True)
@@ -136,12 +189,13 @@ def main():
     while True:
         try:
             r = scan()
+            ecalls = enrich_solana(r["signals"])
         except Exception as e:
             print("SCAN-ERR", str(e)[:120])
             r = {"ts": int(time.time()), "scanned": 0, "signals": []}
         path = save_alerts(r)
-        print("== TailScout v1 | scanned={} | signals={} | key={}".format(
-            r["scanned"], len(r["signals"]), "PRO" if KEY else "public"))
+        print("== TailScout v2 | scanned={} | signals={} | key={} | solana-calls={}".format(
+            r["scanned"], len(r["signals"]), "PRO" if KEY else "public", ecalls))
         for s in r["signals"][:a.top]:
             print("  [{:>3.0f}] {:<10s} ${:<10g} 24h {:+6.1f}%  vm {:>5.2f}  {}".format(
                 s["risk"], s["symbol"], s["price"] or 0, s["chg24h"], s["vol_mcap"], ";".join(s["signals"])[:60]))

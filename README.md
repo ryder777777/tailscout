@@ -28,7 +28,16 @@ Alerts land in `alerts/scan-<timestamp>.jsonl`.
 All market data (prices, 24h change, volume, market cap, rank, symbol mapping) comes from CoinGecko: the `coins/markets` endpoint paginated across the long-tail band. With `CG_API_KEY` set (Analyst tier) it runs on the Pro API with higher limits; without a key it falls back to the public API, rate-limited.
 
 ## How Solana is used
-*(in progress — submission target)*: every flagged token resolves to its Solana mint address via CoinGecko onchain endpoints (network `solana`), enriched with DEX pool liquidity and pool age so alerts distinguish real liquidity events from thin-pool noise.
+Every flagged token is resolved to its Solana mint (via the CoinGecko coin platform mapping) and enriched live from CoinGecko's onchain endpoints (network `solana`):
+
+- `onchain_liquidity_usd` — total DEX reserve across Solana pools (the real, on-chain liquidity behind the token)
+- `top_pool_liquidity_usd` + `top_pool_age_days` — the token's largest pool, its depth and how old it is
+
+Two Solana-specific risk signals fire on top of the price battery:
+- `THIN-SOLANA-LIQ` — token is pumping/moving but its entire on-chain liquidity is under $15k (exit-ramp risk)
+- `FRESH-POOL-BIG-LIQ` — pool created within the last 3 days already holding $100k+ (new-pair snipe surface)
+
+Alerts thus distinguish a real liquidity event from thin-pool noise before you act on one.
 
 ## Attribution
 Market data by [CoinGecko](https://www.coingecko.com/en/api).
