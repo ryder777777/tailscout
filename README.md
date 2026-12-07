@@ -16,6 +16,17 @@ TailScout continuously scans CoinGecko's long tail (thousands of low/mid-cap tok
 
 Risk score: weighted |24h change|, volume/mcap, rank-depth and signal count — every alert carries a human-readable `why`.
 
+## Screenshots
+<p>
+  <img src="media/s1-scan.png" alt="TailScout live scan - anomaly battery output" width="600"/>
+</p>
+<p>
+  <img src="media/s3-signals.png" alt="TailScout signal battery" width="600"/>
+</p>
+<p>
+  <img src="media/s2-solana.png" alt="TailScout Solana onchain enrichment (real CoinGecko onchain data)" width="600"/>
+</p>
+
 ## Run
 ```
 pip install -r requirements.txt
